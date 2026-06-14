@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>歪歪代購許願區</title>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- Firebase (compat build — plain <script>, no modules) for cross-device sync -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+  tailwind.config = {
+    theme: { extend: {
+      colors: {
+        canvas: "#F5F5F7", fog: "#FAFAFC",
+        ink: { 1: "#1D1D1F", 2: "#6E6E73", 3: "#86868B" },
+        hairline: { DEFAULT: "#D2D2D7", soft: "#E8E8ED" },
+        brick: { DEFAULT: "#C0392B", deep: "#9C2E22", tint: "#FBEDEB" },
+        success: { DEFAULT: "#2E8B57", tint: "#EAF5EF" },
+        amber: { DEFAULT: "#B26B00", tint: "#FBF1E0" },
+        vip: { DEFAULT: "#8A6D3B", tint: "#F6F0E2" },
+        link: "#0071E3",
+      },
+      borderRadius: { pill: "980px" },
+      boxShadow: {
+        soft: "0 1px 2px rgba(0,0,0,0.04), 0 2px 6px rgba(0,0,0,0.05)",
+        card: "0 4px 16px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.04)",
+        pop: "0 12px 40px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.08)",
+      },
+      fontFamily: { sans: ["-apple-system", "BlinkMacSystemFont", "SF Pro Display", "SF Pro Text", "Helvetica Neue", "Arial", "sans-serif"] },
+    } },
+  };
+</script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<!-- YYselsct design system: tokens + component bundle (compose with window.* primitives) -->
+<link rel="stylesheet" href="_ds/yyselsct-86a36830-be05-47e2-9bbf-dca33613b60a/colors_and_type.css" />
+<script src="_ds/yyselsct-86a36830-be05-47e2-9bbf-dca33613b60a/_ds_bundle.js"></script>
+<style>
+  html, body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  body { background: #F5F5F7; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes popIn { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 20px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  @keyframes shake { 10%,90%{transform:translateX(-1px)} 20%,80%{transform:translateX(2px)} 30%,50%,70%{transform:translateX(-5px)} 40%,60%{transform:translateX(5px)} }
+  .card-enter { animation: slideUp .5s cubic-bezier(.16,1,.3,1) both; }
+  .shake { animation: shake .4s cubic-bezier(.36,.07,.19,.97) both; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #D2D2D7; border-radius: 10px; border: 3px solid transparent; background-clip: content-box; }
+  .no-sb::-webkit-scrollbar { height: 0; width: 0; }
+</style>
+<template id="__bundler_thumbnail" data-bg-color="#F5F5F7">
+  <svg viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg">
+    <rect width="1200" height="800" fill="#F5F5F7"/>
+    <rect x="380" y="250" width="200" height="200" rx="18" fill="#FFFFFF"/>
+    <rect x="610" y="250" width="200" height="200" rx="18" fill="#FFFFFF"/>
+    <rect x="495" y="470" width="200" height="160" rx="18" fill="#FFFFFF"/>
+    <circle cx="600" cy="180" r="26" fill="#1D1D1F"/>
+  </svg>
+</template>
+</head>
+<body>
+<div id="app"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useMemo } = React;
+
+/* Design-system primitives from the YYselsct bundle (exposed on window) */
+const { Icon, PillButton, Tag, Field, Modal, Slot } = window;
+
+const ADMIN_PW = "yyselect9615";
+const MAX_IMAGES = 50;
+const LS_WISHES = "yy_wishes_v5";
+const LS_CATS = "yy_cats_v5";
+const DEFAULT_CATS = ["服飾", "球鞋", "美妝", "生活雜貨", "其他"];
+const CHANNELS = ["Line社群群組", "官方 LINE", "Instagram", "Threads"];
+
+function load(key, fallback) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
+}
+
+/* ================================================================ *
+ *  FIREBASE 雲端同步設定                                             *
+ *  ↓↓↓ 把下面這段換成你自己的 Firebase 專案設定，即可開啟跨裝置同步 ↓↓↓ *
+ *  （手機、平板、電腦都會看到同一份資料、即時更新）                    *
+ *  沒填的話，App 會自動改用本機儲存，照常可以使用（但不會同步）。        *
+ * ================================================================ */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAVynyxBC4XdMulLPRObdY4rsGu5BzU8o4",
+  authDomain: "yy-wishlist.firebaseapp.com",
+  projectId: "yy-wishlist",
+  storageBucket: "yy-wishlist.firebasestorage.app",
+  messagingSenderId: "256974806984",
+  appId: "1:256974806984:web:20d31b72e8f5773694eafd",
+};
+
+const cloud = (() => {
+  const configured = FIREBASE_CONFIG.projectId && !/請填入/.test(FIREBASE_CONFIG.projectId);
+  let db = null, ready = false;
+  if (configured && window.firebase) {
+    try { firebase.initializeApp(FIREBASE_CONFIG); db = firebase.firestore(); ready = true; }
+    catch (e) { console.warn("Firebase 初始化失敗，改用本機儲存：", e); ready = false; }
+  }
+  const wishesCol = () => db.collection("wishes");
+  const catsDoc = () => db.collection("meta").doc("categories");
+  return {
+    get on() { return ready; },
+    watchWishes(cb) {
+      if (!ready) return () => {};
+      return wishesCol().onSnapshot((snap) => {
+        const arr = snap.docs.map((d) => ({ ...d.data(), images: (d.data().images && d.data().images.length) ? d.data().images : (d.data().image ? [d.data().image] : []) }));
+        arr.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+        cb(arr);
+      }, (e) => console.warn("讀取雲端資料失敗：", e));
+    },
+    watchCats(cb) {
+      if (!ready) return () => {};
+      return catsDoc().onSnapshot((doc) => {
+        const list = doc.exists && doc.data().list;
+        if (list && list.length) cb(list);
+        else { catsDoc().set({ list: DEFAULT_CATS }); cb(DEFAULT_CATS); }
+      }, (e) => console.warn("讀取分類失敗：", e));
+    },
+    addWishes(items) { const batch = db.batch(); items.forEach((it) => batch.set(wishesCol().doc(it.id), it)); return batch.commit(); },
+    updateWish(id, patch) { return wishesCol().doc(id).update(patch); },
+    deleteWish(id) { return wishesCol().doc(id).delete(); },
+    likeWish(id, like) { return wishesCol().doc(id).update({ likes: firebase.firestore.FieldValue.arrayUnion(like) }); },
+    setCats(list) { return catsDoc().set({ list }); },
+    renameCat(newCats, affectedIds, newName) {
+      const batch = db.batch();
+      affectedIds.forEach((id) => batch.update(wishesCol().doc(id), { cat: newName }));
+      batch.set(catsDoc(), { list: newCats });
+      return batch.commit();
+    },
+    deleteCat(newCats, affectedIds, fallback) {
+      const batch = db.batch();
+      affectedIds.forEach((id) => batch.update(wishesCol().doc(id), { cat: fallback }));
+      batch.set(catsDoc(), { list: newCats });
+      return batch.commit();
+    },
+  };
+})();
+
+/* Image that degrades to a neutral placeholder if the src fails */
+function SmartImg({ src, alt, className, imgClass = "object-cover", onStatus }) {
+  const [err, setErr] = useState(false);
+  useEffect(() => { setErr(false); if (onStatus) onStatus(src ? "loading" : "empty"); }, [src]);
+  if (err || !src) {
+    return <Slot icon="image-off" iconSize={24} rounded="" className={className} />;
+  }
+  return <img src={src} alt={alt} loading="lazy"
+    onLoad={() => onStatus && onStatus("ok")}
+    onError={() => { setErr(true); if (onStatus) onStatus("error"); }}
+    className={`${className} ${imgClass}`} />;
+}
+
+/* Whether a stored image is a pasted URL (vs an uploaded data: image) */
+function isUrlImage(s) { return typeof s === "string" && /^https?:/i.test(s); }
+
+/* Display an image: uploaded files render as images; pasted URLs show a blank tile with the URL text */
+function ImageView({ src, className = "", imgClass = "object-cover", asLink = false }) {
+  if (isUrlImage(src)) {
+    const inner = (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-white px-6 text-center">
+        <span className="text-[13px] font-semibold tracking-[0.04em] text-ink-2">網址</span>
+        <span className="break-all text-[13px] leading-relaxed text-link">{src}</span>
+      </div>
+    );
+    return asLink
+      ? <a href={src} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className={`block ${className}`}>{inner}</a>
+      : <div className={className}>{inner}</div>;
+  }
+  return <SmartImg src={src} className={className} imgClass={imgClass} />;
+}
+
+/* ---------------------------------------------------------------- *
+ * Helpers                                                          *
+ * ---------------------------------------------------------------- */
+const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
+function relTime(ts) {
+  const d = Date.now() - ts;
+  if (d < MIN) return "剛剛";
+  if (d < HOUR) return Math.floor(d / MIN) + " 分鐘前";
+  if (d < DAY) return Math.floor(d / HOUR) + " 小時前";
+  if (d < 7 * DAY) return Math.floor(d / DAY) + " 天前";
+  return new Date(ts).toLocaleDateString("zh-TW", { month: "long", day: "numeric" });
+}
+const AVATAR_TONES = [
+  { bg: "#1D1D1F", fg: "#FFFFFF" }, { bg: "#EAF5EF", fg: "#2E8B57" },
+  { bg: "#F6F0E2", fg: "#8A6D3B" }, { bg: "#EAF2FD", fg: "#0071E3" }, { bg: "#FBF1E0", fg: "#B26B00" },
+];
+function toneFor(name) { let h = 0; for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0; return AVATAR_TONES[h % AVATAR_TONES.length]; }
+
+/* Downscale a data-URL image so local photos fit in localStorage and persist reliably */
+function compressImage(dataUrl, maxDim = 1280, quality = 0.82) {
+  return new Promise((resolve) => {
+    if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image")) { resolve(dataUrl); return; }
+    const img = new Image();
+    img.onload = () => {
+      let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+      if (!w || !h) { resolve(dataUrl); return; }
+      const scale = Math.min(1, maxDim / Math.max(w, h));
+      w = Math.round(w * scale); h = Math.round(h * scale);
+      const canvas = document.createElement("canvas");
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      try {
+        const out = canvas.toDataURL("image/jpeg", quality);
+        resolve(out.length < dataUrl.length ? out : dataUrl);
+      } catch (e) { resolve(dataUrl); }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+function Avatar({ name, size = 28 }) {
+  const t = toneFor(name);
+  const ch = ((name || "?").replace(/^[@\s]+/, "")[0] || "?").toUpperCase();
+  return <span className="grid shrink-0 place-items-center rounded-full font-semibold" style={{ width: size, height: size, background: t.bg, color: t.fg, fontSize: size * 0.4 }}>{ch}</span>;
+}
+const TAG_TONES = ["bg-vip-tint text-vip", "bg-[#EAF2FD] text-link", "bg-brick-tint text-brick", "bg-success-tint text-success", "bg-amber-tint text-amber", "bg-canvas text-ink-2"];
+function catTone(cat) { let h = 0; for (let i = 0; i < cat.length; i++) h = (h * 31 + cat.charCodeAt(i)) >>> 0; return TAG_TONES[h % TAG_TONES.length]; }
+const CAT_TONE_NAMES = ["vip", "info", "brick", "success", "amber", "neutral"];
+function catToneName(cat) { let h = 0; for (let i = 0; i < cat.length; i++) h = (h * 31 + cat.charCodeAt(i)) >>> 0; return CAT_TONE_NAMES[h % CAT_TONE_NAMES.length]; }
+function CatTag({ cat }) { return <Tag tone={catToneName(cat)}>{cat}</Tag>; }
+function ChannelMark({ channel }) { return <span className="font-semibold text-ink-1">【{channel || "聯絡"}】</span>; }
+
+/* ---------------------------------------------------------------- *
+ * Modal shell                                                      *
+ * ---------------------------------------------------------------- */
+function ModalShell({ onClose, children, maxW = "max-w-4xl" }) {
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = ""; };
+  }, []);
+  return <Modal open onClose={onClose} maxW={maxW}>{children}</Modal>;
+}
+
+/* ---------------------------------------------------------------- *
+ * Password gate                                                    *
+ * ---------------------------------------------------------------- */
+function PasswordModal({ gate, onClose }) {
+  const [val, setVal] = useState("");
+  const [err, setErr] = useState(false);
+  const inputRef = useRef(null);
+  useEffect(() => { const t = setTimeout(() => inputRef.current && inputRef.current.focus(), 60); return () => clearTimeout(t); }, []);
+  function submit() {
+    if (val === ADMIN_PW) { gate.onSuccess(); onClose(); }
+    else { setErr(true); setVal(""); setTimeout(() => setErr(false), 450); }
+  }
+  return (
+    <ModalShell onClose={onClose} maxW="max-w-sm">
+      <div className="p-7">
+        <div className="flex items-start gap-3">
+          <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-[14px] ${gate.danger ? "bg-brick-tint text-brick" : "bg-canvas text-ink-1"}`}><Icon name={gate.danger ? "shield-alert" : "lock"} size={22} /></span>
+          <div className="min-w-0">
+            <h2 className="text-[19px] font-semibold tracking-[-0.01em] text-ink-1">{gate.title}</h2>
+            <p className="mt-1 text-[13px] leading-relaxed text-ink-2">{gate.desc}</p>
+          </div>
+        </div>
+        <div className={`mt-5 flex items-center rounded-[12px] bg-white ring-1 transition-all ${err ? "shake ring-2 ring-brick" : "ring-hairline focus-within:ring-2 focus-within:ring-ink-1/70"}`}>
+          <span className="pl-3.5 text-ink-3"><Icon name="key-round" size={17} /></span>
+          <input ref={inputRef} type="password" value={val} onChange={(e) => setVal(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
+            placeholder="請輸入管理密碼" className="w-full bg-transparent px-2.5 py-3 text-[15px] tracking-widest text-ink-1 placeholder:tracking-normal placeholder:text-ink-3 outline-none" />
+        </div>
+        {err && <p className="mt-2 text-[12px] font-medium text-brick">密碼錯誤，請再試一次</p>}
+        <div className="mt-6 flex gap-2.5">
+          <PillButton variant="light" onClick={onClose} className="flex-1">取消</PillButton>
+          <PillButton variant={gate.danger ? "danger" : "black"} onClick={submit} className="flex-[1.4]">{gate.confirmLabel || "解鎖"}</PillButton>
+        </div>
+      </div>
+    </ModalShell>
+  );
+}
+
+/* ---------------------------------------------------------------- *
+ * Top navigation                                                   *
+ * ---------------------------------------------------------------- */
+function TopNav({ onUpload, onManage, unlocked, onRelock }) {
+  return (
+    <header className="sticky top-0 z-30 border-b border-hairline-soft" style={{ background: "rgba(255,255,255,0.72)", backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)" }}>
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-2.5 px-5 sm:gap-4 sm:px-8">
+        <div className="flex items-center gap-2.5">
+          <span className="text-[17px] font-semibold tracking-[-0.01em] text-ink-1">歪歪代購</span>
+          {cloud.on && (
+            <span title="跨裝置即時同步中" className="hidden items-center gap-1 rounded-pill bg-success-tint px-2 py-0.5 text-[11px] font-medium text-success sm:inline-flex">
+              <Icon name="cloud" size={12} />已同步
+            </span>
+          )}
+        </div>
+        <div className="flex-1" />
+        {unlocked && (
+          <button onClick={onRelock} title="重新隱藏聯絡資訊"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-pill bg-success-tint px-3.5 text-[13px] font-medium text-success transition-all hover:opacity-80 active:scale-[0.97]">
+            <Icon name="lock-open" size={15} /><span className="hidden sm:inline">聯絡資訊已解鎖</span>
+          </button>
+        )}
+        <button onClick={onManage} title="管理主分類"
+          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-pill bg-white px-3.5 text-[14px] font-medium text-ink-1 shadow-soft ring-1 ring-hairline transition-all duration-300 hover:ring-ink-3 active:scale-[0.97] sm:px-4">
+          <Icon name="settings-2" size={17} /><span className="hidden sm:inline">管理主分類</span>
+        </button>
+        <button onClick={onUpload}
+          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-pill bg-ink-1 px-3.5 text-[14px] font-medium text-white shadow-soft transition-all duration-300 hover:bg-black active:scale-[0.97] sm:px-5">
+          <Icon name="plus" size={18} stroke={2} /><span className="hidden sm:inline">我要許願</span>
+        </button>
+      </div>
+    </header>
+  );
+}
+
+/* ---------------------------------------------------------------- *
+ * Category filter row                                              *
+ * ---------------------------------------------------------------- */
+function CatFilter({ cats, active, setActive, counts }) {
+  const all = ["全部", ...cats];
+  return (
+    <div className="flex gap-2">
+      {all.map((c) => {
+        const on = active === c;
+        return (
+          <button key={c} onClick={() => setActive(c)}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-pill px-4 py-2 text-[14px] font-medium transition-all duration-300 ${on ? "bg-ink-1 text-white shadow-soft" : "bg-white text-ink-1 shadow-soft hover:-translate-y-0.5 hover:shadow-card"}`}>
+            {c}<span className={`tabular-nums text-[12px] ${on ? "text-white/55" : "text-ink-3"}`}>{counts[c] || 0}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- *
+ * Category Control Center                                          *
+ * ---------------------------------------------------------------- */
+function CategoryCenter({ cats, countByCat, onClose, onAdd, onRename, onDelete }) {
+  const [newName, setNewName] = useState("");
+  const [editIdx, setEditIdx] = useState(-1);
+  const [editVal, setEditVal] = useState("");
+  const [confirmDel, setConfirmDel] = useState(-1);
+  const [error, setError] = useState("");
+
+  function tryAdd() {
+    const v = newName.trim();
+    if (!v) return;
+    if (cats.includes(v)) { setError("「" + v + "」已經存在"); return; }
+    onAdd(v); setNewName(""); setError("");
+  }
+  function startEdit(i) { setEditIdx(i); setEditVal(cats[i]); setConfirmDel(-1); setError(""); }
+  function saveEdit(i) {
+    const v = editVal.trim();
+    if (!v) { setEditIdx(-1); return; }
+    if (v !== cats[i] && cats.includes(v)) { setError("「" + v + "」已經存在"); return; }
+    if (v !== cats[i]) onRename(cats[i], v);
+    setEditIdx(-1); setError("");
+  }
+
+  return (
+    <ModalShell onClose={onClose} maxW="max-w-lg">
+      <div className="p-7 sm:p-8">
+        <div className="flex items-start justify-between">
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-9 w-9 place-items-center rounded-[11px] bg-canvas text-ink-1"><Icon name="layout-grid" size={19} /></span>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3">已解鎖 · 管理員</p>
+              <h2 className="text-[22px] font-semibold tracking-[-0.018em] text-ink-1">分類控制中心</h2>
+            </div>
+          </div>
+          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full text-ink-2 transition-all hover:bg-canvas"><Icon name="x" size={20} /></button>
+        </div>
+
+        {/* Add new */}
+        <div className="mt-6 rounded-[16px] bg-canvas p-4">
+          <p className="mb-2 text-[13px] font-medium text-ink-2">新增分類</p>
+          <div className="flex items-center gap-2">
+            <input value={newName} onChange={(e) => { setNewName(e.target.value); setError(""); }} onKeyDown={(e) => { if (e.key === "Enter") tryAdd(); }}
+              placeholder="輸入新的分類名稱" className="h-11 flex-1 rounded-[12px] bg-white px-3.5 text-[15px] text-ink-1 placeholder:text-ink-3 outline-none ring-1 ring-hairline focus:ring-2 focus:ring-ink-1/70" />
+            <PillButton variant="black" icon="plus" onClick={tryAdd} disabled={!newName.trim()} className="shrink-0">建立</PillButton>
+          </div>
+          {error && <p className="mt-2 text-[12px] font-medium text-brick">{error}</p>}
+        </div>
+
+        {/* List */}
+        <p className="mb-2 mt-6 flex items-center justify-between text-[13px] font-medium text-ink-2">現有分類<span className="text-ink-3">{cats.length} 個</span></p>
+        <div className="space-y-2">
+          {cats.map((c, i) => (
+            <div key={c} className="rounded-[14px] bg-white shadow-soft ring-1 ring-hairline-soft">
+              {confirmDel === i ? (
+                <div className="flex items-center gap-3 p-3.5">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brick-tint text-brick"><Icon name="trash-2" size={17} /></span>
+                  <p className="min-w-0 flex-1 text-[13px] leading-snug text-ink-2">刪除「<span className="font-semibold text-ink-1">{c}</span>」？{countByCat[c] ? `此分類的 ${countByCat[c]} 筆許願將歸到「${cats.filter((x) => x !== c)[0]}」。` : "目前沒有許願使用此分類。"}</p>
+                  <button onClick={() => setConfirmDel(-1)} className="h-9 shrink-0 rounded-pill bg-canvas px-3.5 text-[13px] font-medium text-ink-1 hover:bg-[#ECECF0]">取消</button>
+                  <button onClick={() => { onDelete(c); setConfirmDel(-1); }} className="h-9 shrink-0 rounded-pill bg-brick px-3.5 text-[13px] font-medium text-white shadow-soft hover:bg-brick-deep active:scale-95">確認刪除</button>
+                </div>
+              ) : editIdx === i ? (
+                <div className="flex items-center gap-2 p-3">
+                  <input autoFocus value={editVal} onChange={(e) => { setEditVal(e.target.value); setError(""); }} onKeyDown={(e) => { if (e.key === "Enter") saveEdit(i); if (e.key === "Escape") setEditIdx(-1); }}
+                    className="h-10 flex-1 rounded-[10px] bg-white px-3 text-[15px] text-ink-1 outline-none ring-1 ring-hairline focus:ring-2 focus:ring-ink-1/70" />
+                  <button onClick={() => setEditIdx(-1)} className="grid h-10 w-10 place-items-center rounded-pill text-ink-2 hover:bg-canvas"><Icon name="x" size={18} /></button>
+                  <button onClick={() => saveEdit(i)} className="inline-flex h-10 items-center gap-1.5 rounded-pill bg-ink-1 px-4 text-[13px] font-medium text-white shadow-soft hover:bg-black active:scale-95"><Icon name="check" size={15} stroke={2} />儲存</button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-3 p-3.5">
+                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-[10px] ${catTone(c)}`}><Icon name="tag" size={16} /></span>
+                  <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-ink-1">{c}</span>
+                  <span className="shrink-0 tabular-nums text-[12px] text-ink-3">{countByCat[c] || 0} 筆</span>
+                  <button onClick={() => startEdit(i)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink-2 transition-all hover:bg-canvas hover:text-ink-1"><Icon name="pencil" size={16} /></button>
+                  <button onClick={() => { setConfirmDel(i); setEditIdx(-1); }} disabled={cats.length <= 1}
+                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-full transition-all ${cats.length <= 1 ? "text-ink-3 opacity-40 cursor-not-allowed" : "text-ink-2 hover:bg-brick-tint hover:text-brick"}`}><Icon name="trash-2" size={16} /></button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 text-[12px] leading-relaxed text-ink-3">變更會即時同步到首頁的分類篩選列與許願表單。至少需保留一個分類。</p>
+      </div>
+    </ModalShell>
+  );
+}
+
+/* ---------------------------------------------------------------- *
+ * Wish card                                                        *
+ * ---------------------------------------------------------------- */
+function WishCard({ w, onOpen, onDelete, onEdit, unlocked, onUnlock, onLike }) {
+  const imgs = wImages(w);
+  return (
+    <div className="group relative">
+      <div onClick={() => onOpen(w)} className="block w-full cursor-pointer text-left">
+        <div className="overflow-hidden rounded-[20px] bg-white shadow-card ring-1 ring-hairline-soft/60 transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-pop group-hover:ring-transparent">
+          <div className="relative overflow-hidden bg-canvas" style={{ aspectRatio: "1 / 1" }}>
+            <ImageView src={imgs[0]} className="h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.05]" />
+            <span className="absolute left-3 top-3"><CatTag cat={w.cat} /></span>
+            {imgs.length > 1 && (
+              <span className="absolute left-3 bottom-3 inline-flex items-center gap-1 rounded-pill bg-black/55 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur-sm tabular-nums"><Icon name="images" size={13} stroke={2} />共 {imgs.length} 張</span>
+            )}
+            {(unlocked && w.likes && w.likes.length > 0) && (
+              <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-pill bg-white/90 px-2.5 py-1 text-[12px] font-semibold text-ink-1 shadow-soft backdrop-blur-sm tabular-nums"><Icon name="heart" size={13} stroke={2} />{w.likes.length}</span>
+            )}
+          </div>
+          <div className="p-4 sm:p-[18px]">
+            <p className="line-clamp-2 min-h-[2.7em] text-[15px] font-medium leading-snug tracking-[-0.005em] text-ink-1">{w.title}</p>
+            <div className="mt-3 border-t border-hairline-soft pt-3">
+              {unlocked ? (
+                <div className="flex items-center gap-2">
+                  <Avatar name={w.contact} size={24} />
+                  <span className="truncate text-[13px] text-ink-2"><ChannelMark channel={w.channel} />{w.contact}</span>
+                  <span className="ml-auto shrink-0 text-[12px] text-ink-3">{relTime(w.ts)}</span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <button onClick={(e) => { e.stopPropagation(); onUnlock(); }}
+                    className="inline-flex min-w-0 flex-1 items-center gap-1.5 rounded-pill bg-canvas px-3 py-1.5 text-[12px] font-medium text-ink-2 transition-all hover:bg-[#ECECF0] hover:text-ink-1 active:scale-[0.98]">
+                    <Icon name="lock" size={13} /><span className="truncate">點擊查看聯絡方式</span>
+                  </button>
+                  <span className="shrink-0 text-[12px] text-ink-3">{relTime(w.ts)}</span>
+                </div>
+              )}
+            </div>
+            <button onClick={(e) => { e.stopPropagation(); onLike(w); }}
+              className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-pill bg-canvas py-2 text-[13px] font-medium text-ink-1 transition-all duration-300 hover:bg-[#ECECF0] active:scale-[0.98]">
+              <Icon name="heart" size={15} />我也喜歡
+            </button>
+          </div>
+        </div>
+      </div>
+      <div className="absolute right-3 top-3 flex gap-1.5 opacity-0 transition-all duration-200 group-hover:opacity-100">
+        <button onClick={() => onEdit(w)} title="編輯商品"
+          className="grid h-8 w-8 place-items-center rounded-full bg-white/85 text-ink-2 shadow-soft backdrop-blur transition-all hover:bg-white hover:text-ink-1">
+          <Icon name="pencil" size={15} />
+        </button>
+        <button onClick={() => onDelete(w)} title="刪除許願"
+          className="grid h-8 w-8 place-items-center rounded-full bg-white/85 text-ink-2 shadow-soft backdrop-blur transition-all hover:bg-white hover:text-brick">
+          <Icon name="trash-2" size={16} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- *
+ * Detail modal — single image (one image = one product)            *
+ * ---------------------------------------------------------------- */
+function WishDetailModal({ w, onClose, onDelete, onEdit, unlocked, onUnlock, onLike }) {
+  const likeCount = (w.likes || []).length;
+  const imgs = wImages(w);
+  const [idx, setIdx] = useState(0);
+  useEffect(() => { setIdx(0); }, [w]);
+  const cur = imgs[Math.min(idx, imgs.length - 1)];
+  return (
+    <ModalShell onClose={onClose} maxW="max-w-4xl">
+      <div className="grid md:grid-cols-[1.2fr_1fr]">
+        {/* Image(s) */}
+        <div className="relative bg-canvas md:rounded-l-[24px]">
+          <div className="relative grid h-72 place-items-center md:h-[520px]">
+            <ImageView src={cur} className="h-full w-full" imgClass="object-contain" asLink />
+            <button onClick={onClose} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-white/80 text-ink-1 backdrop-blur transition-all hover:bg-white md:hidden"><Icon name="x" size={20} /></button>
+          </div>
+          {imgs.length > 1 && (
+            <div className="flex justify-center gap-2 px-4 pb-4">
+              {imgs.map((src, i) => (
+                <button key={i} onClick={() => setIdx(i)} className={`h-14 w-14 overflow-hidden rounded-[10px] transition-all ${i === idx ? "ring-2 ring-ink-1" : "opacity-60 hover:opacity-100"}`}>
+                  {isUrlImage(src) ? <div className="grid h-full w-full place-items-center bg-canvas text-ink-3"><Icon name="link" size={16} /></div> : <SmartImg src={src} alt="" className="h-full w-full" />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Details */}
+        <div className="flex flex-col p-7 sm:p-8">
+          <div className="flex items-start justify-between">
+            <CatTag cat={w.cat} />
+            <button onClick={onClose} className="hidden h-9 w-9 place-items-center rounded-full text-ink-2 transition-all hover:bg-canvas md:grid"><Icon name="x" size={20} /></button>
+          </div>
+          <p className="mt-4 text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-3">許願主題</p>
+          <h2 className="mt-1.5 text-[22px] font-semibold leading-snug tracking-[-0.015em] text-ink-1">{w.title}</h2>
+          {w.desc && <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-ink-2">{w.desc}</p>}
+
+          <div className="mt-6 rounded-[16px] bg-canvas p-4">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-3">聯絡方式</p>
+            {unlocked ? (
+              <div className="mt-2.5 flex items-center gap-3">
+                <Avatar name={w.contact} size={38} />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="shrink-0 rounded-pill bg-white px-2.5 py-0.5 text-[11px] font-semibold text-ink-1 shadow-soft ring-1 ring-hairline-soft">{w.channel || "聯絡"}</span>
+                    <span className="truncate text-[15px] font-medium text-ink-1">{w.contact}</span>
+                  </div>
+                  <p className="mt-1 text-[13px] text-ink-3">{relTime(w.ts)}許願</p>
+                </div>
+              </div>
+            ) : (
+              <button onClick={onUnlock} className="mt-2.5 flex w-full items-center gap-3 rounded-[12px] bg-white px-4 py-3 text-left shadow-soft ring-1 ring-hairline-soft transition-all hover:ring-ink-3 active:scale-[0.99]">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-canvas text-ink-2"><Icon name="lock" size={18} /></span>
+                <span className="min-w-0">
+                  <span className="block text-[14px] font-medium text-ink-1">點擊輸入密碼查看聯絡方式</span>
+                  <span className="block text-[12px] text-ink-3">{relTime(w.ts)}許願</span>
+                </span>
+                <span className="ml-auto shrink-0 text-ink-3"><Icon name="chevron-right" size={18} /></span>
+              </button>
+            )}
+          </div>
+
+          {/* Also wants this (+1) */}
+          <div className="mt-4 rounded-[16px] bg-canvas p-4">
+            <div className="flex items-center justify-between">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-3">也想要的人</p>
+              {unlocked
+                ? <span className="tabular-nums text-[13px] font-medium text-ink-1">{likeCount} 人</span>
+                : <span className="inline-flex items-center gap-1 text-[12px] text-ink-3"><Icon name="lock" size={13} />已隱藏</span>}
+            </div>
+            {unlocked ? (
+              likeCount > 0 ? (
+                <div className="mt-3 space-y-2">
+                  {w.likes.map((l, i) => (
+                    <div key={i} className="flex items-center gap-2.5">
+                      <Avatar name={l.contact} size={26} />
+                      <span className="shrink-0 rounded-pill bg-white px-2 py-0.5 text-[10px] font-semibold text-ink-1 shadow-soft ring-1 ring-hairline-soft">{l.channel}</span>
+                      <span className="truncate text-[14px] text-ink-1">{l.contact}</span>
+                      <span className="ml-auto shrink-0 text-[12px] text-ink-3">{relTime(l.ts)}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-1.5 text-[13px] text-ink-3">還沒有人 +1，當第一個吧</p>
+              )
+            ) : (
+              <p className="mt-1.5 text-[13px] text-ink-3">解鎖後可查看 +1 人數與名單</p>
+            )}
+          </div>
+
+          <div className="mt-auto space-y-3 pt-6">
+            <PillButton variant="black" size="lg" icon="heart" onClick={() => onLike(w)} className="w-full">我也喜歡 +1</PillButton>
+            <div className="flex items-center gap-3">
+              <PillButton variant="light" icon="pencil" onClick={() => onEdit(w)} className="flex-1">編輯商品</PillButton>
+              <button onClick={() => onDelete(w)} title="刪除許願" className="inline-flex h-11 items-center gap-2 rounded-pill bg-canvas px-4 text-[15px] font-medium text-ink-1 transition-all hover:bg-brick-tint hover:text-brick active:scale-[0.97]"><Icon name="trash-2" size={18} />刪除</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </ModalShell>
+  );
+}
+
+/* One image-URL input row (no image validation — any URL is fine) */
+function UrlRow({ value, onChange, onRemove }) {
+  return (
+    <div className="flex items-center gap-2">
+      <div className="flex flex-1 items-center rounded-[10px] bg-white ring-1 ring-hairline focus-within:ring-2 focus-within:ring-ink-1/70">
+        <span className="pl-3 text-ink-3"><Icon name="link" size={15} /></span>
+        <input value={value} onChange={(e) => onChange(e.target.value)} placeholder="貼上商品網址"
+          className="h-10 flex-1 bg-transparent px-2.5 text-[14px] text-ink-1 placeholder:text-ink-3 outline-none" />
+      </div>
+      <button onClick={onRemove} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-2 transition-all hover:bg-canvas hover:text-brick"><Icon name="x" size={17} /></button>
+    </div>
+  );
+}
+
+/* Normalize a wish to an images[] array (back-compat with single `image`) */
+function wImages(w) { return (w.images && w.images.length) ? w.images : (w.image ? [w.image] : []); }
+function splitImages(imgs) {
+  const arr = imgs || [];
+  return {
+    fileImage: arr.find((s) => typeof s === "string" && s.startsWith("data:")) || "",
+    urlImage: arr.find((s) => typeof s === "string" && /^https?:/i.test(s)) || "",
+  };
+}
+
+/* ---------------------------------------------------------------- *
+ * Upload modal — batch wish form                                   *
+ * ---------------------------------------------------------------- */
+const newProduct = (cats) => ({ key: "p" + Date.now() + Math.random().toString(36).slice(2, 5), cat: cats[0] || "", title: "", desc: "", fileImage: "", urlImage: "" });
+const productImages = (p) => [p.fileImage, p.urlImage.trim()].filter(Boolean);
+const productValid = (p) => p.cat && productImages(p).length > 0;
+
+/* Editor for ONE product: category, name, description, file image + url image (≥1) */
+function ProductFields({ product, cats, onChange }) {
+  const fileRef = useRef(null);
+  const set = (patch) => onChange({ ...product, ...patch });
+
+  async function pickFile(e) {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(f); });
+    if (!dataUrl) return;
+    set({ fileImage: await compressImage(dataUrl) });
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Category */}
+      <label className="block">
+        <span className="mb-1.5 flex items-center gap-1.5 text-[13px] font-medium text-ink-2">商品分類<span className="text-brick">必填</span></span>
+        <div className="relative">
+          <select value={product.cat} onChange={(e) => set({ cat: e.target.value })} className="h-11 w-full appearance-none rounded-[12px] bg-white px-3.5 pr-10 text-[15px] text-ink-1 outline-none ring-1 ring-hairline focus:ring-2 focus:ring-ink-1/70">
+            {cats.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-3"><Icon name="chevron-down" size={18} /></span>
+        </div>
+      </label>
+
+      {/* Name */}
+      <label className="block">
+        <span className="mb-1.5 flex items-center gap-1.5 text-[13px] font-medium text-ink-2">商品名稱／許願主題<span className="text-ink-3">選填</span></span>
+        <input value={product.title} onChange={(e) => set({ title: e.target.value })} placeholder="可留空，會顯示為「未命名許願商品」" className="h-11 w-full rounded-[12px] bg-white px-3.5 text-[15px] text-ink-1 placeholder:text-ink-3 outline-none ring-1 ring-hairline focus:ring-2 focus:ring-ink-1/70" />
+      </label>
+
+      {/* Description */}
+      <label className="block">
+        <span className="mb-1.5 flex items-center gap-1.5 text-[13px] font-medium text-ink-2">商品詳細描述／規格<span className="text-ink-3">選填</span></span>
+        <textarea value={product.desc} onChange={(e) => set({ desc: e.target.value })} rows={2} placeholder="尺寸、顏色、數量、預算上限…" className="w-full resize-none rounded-[12px] bg-white px-3.5 py-3 text-[15px] leading-relaxed text-ink-1 placeholder:text-ink-3 outline-none ring-1 ring-hairline focus:ring-2 focus:ring-ink-1/70" />
+      </label>
+
+      {/* Images: file and/or url, at least one */}
+      <div>
+        <span className="mb-1.5 flex items-center gap-1.5 text-[13px] font-medium text-ink-2">商品圖片<span className="text-brick">必填</span></span>
+        <p className="mb-2.5 flex items-start gap-1.5 rounded-[10px] bg-amber-tint px-3 py-2 text-[12px] leading-relaxed text-amber"><Icon name="info" size={14} className="mt-0.5 shrink-0" />圖片檔案與圖片網址，至少擇一上傳，也可以兩個都放。</p>
+        <input ref={fileRef} type="file" accept="image/*" onChange={pickFile} className="hidden" />
+        {product.fileImage ? (
+          <div className="mb-2 flex items-center gap-3 rounded-[12px] bg-white p-2 ring-1 ring-hairline">
+            <div className="h-12 w-12 shrink-0 overflow-hidden rounded-[10px] bg-canvas"><SmartImg src={product.fileImage} alt="" className="h-full w-full" /></div>
+            <span className="flex-1 text-[13px] text-ink-2">已選擇照片</span>
+            <button onClick={() => fileRef.current && fileRef.current.click()} className="rounded-pill bg-canvas px-3 py-1.5 text-[12px] font-medium text-ink-1 hover:bg-[#ECECF0]">更換</button>
+            <button onClick={() => set({ fileImage: "" })} className="grid h-8 w-8 place-items-center rounded-full text-ink-2 hover:bg-canvas hover:text-brick"><Icon name="x" size={16} /></button>
+          </div>
+        ) : (
+          <button onClick={() => fileRef.current && fileRef.current.click()}
+            className="mb-2 flex w-full items-center justify-center gap-2 rounded-[12px] border border-dashed border-hairline py-3 text-[14px] font-medium text-ink-1 transition-all hover:border-ink-3 hover:bg-fog active:scale-[0.99]">
+            <Icon name="upload" size={17} />上傳手機／電腦照片
+          </button>
+        )}
+        <UrlRow value={product.urlImage} onChange={(val) => set({ urlImage: val })} onRemove={() => set({ urlImage: "" })} />
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- *
+ * Upload modal — multi-product builder                             *
+ * ---------------------------------------------------------------- */
+function UploadModal({ cats, onClose, onSubmit }) {
+  const [channel, setChannel] = useState(CHANNELS[0]);
+  const [contact, setContact] = useState("");
+  const [products, setProducts] = useState([newProduct(cats)]);
+
+  const valid = contact.trim() && channel && products.every(productValid);
+
+  function setProduct(i, p) { setProducts((prev) => prev.map((x, k) => (k === i ? p : x))); }
+  function addProduct() { setProducts((prev) => [...prev, newProduct(cats)]); }
+  function removeProduct(i) { setProducts((prev) => prev.filter((_, k) => k !== i)); }
+
+  function submit() {
+    if (!valid) return;
+    const items = products.map((p) => ({ cat: p.cat, title: p.title.trim() || "未命名許願商品", desc: p.desc.trim(), images: productImages(p) }));
+    onSubmit({ channel, contact: contact.trim(), products: items });
+  }
+
+  return (
+    <ModalShell onClose={onClose} maxW="max-w-xl">
+      <div className="p-7 sm:p-8">
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3">告訴我們你想要的</p>
+            <h2 className="mt-1.5 text-[24px] font-semibold tracking-[-0.018em] text-ink-1">我要許願</h2>
+          </div>
+          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full text-ink-2 transition-all hover:bg-canvas"><Icon name="x" size={20} /></button>
+        </div>
+
+        <div className="mt-6 space-y-5">
+          {/* Contact channel (dropdown) */}
+          <label className="block">
+            <span className="mb-1.5 flex items-center gap-1.5 text-[13px] font-medium text-ink-2">請選擇您的聯絡管道<span className="text-brick">必填</span></span>
+            <div className="relative">
+              <select value={channel} onChange={(e) => setChannel(e.target.value)} className="h-11 w-full appearance-none rounded-[12px] bg-white px-3.5 pr-10 text-[15px] text-ink-1 outline-none ring-1 ring-hairline focus:ring-2 focus:ring-ink-1/70">
+                {CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+              <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-3"><Icon name="chevron-down" size={18} /></span>
+            </div>
+          </label>
+
+          {/* Contact name */}
+          <Field
+            label={<span className="flex items-center gap-1.5">請輸入名稱<span className="text-brick">必填</span></span>}
+            hint="方便我們找到貨後與你聯絡報價"
+            value={contact} onChange={(e) => setContact(e.target.value)} placeholder="例如：喵喵" />
+
+          {/* Product blocks */}
+          {products.map((p, i) => (
+            <div key={p.key} className="rounded-[18px] bg-canvas p-4 sm:p-5">
+              <div className="mb-3 flex items-center justify-between">
+                <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-ink-1"><span className="grid h-6 w-6 place-items-center rounded-full bg-ink-1 text-[12px] text-white tabular-nums">{i + 1}</span>商品 {i + 1}</span>
+                {products.length > 1 && (
+                  <button onClick={() => removeProduct(i)} className="inline-flex items-center gap-1 rounded-pill px-2.5 py-1 text-[12px] font-medium text-ink-2 transition-all hover:bg-brick-tint hover:text-brick"><Icon name="trash-2" size={14} />移除</button>
+                )}
+              </div>
+              <ProductFields product={p} cats={cats} onChange={(np) => setProduct(i, np)} />
+            </div>
+          ))}
+
+          {/* Add another product */}
+          <button onClick={addProduct}
+            className="flex w-full items-center justify-center gap-2 rounded-[14px] border border-dashed border-hairline py-3.5 text-[14px] font-medium text-ink-1 transition-all hover:border-ink-3 hover:bg-fog active:scale-[0.99]">
+            <Icon name="plus" size={17} stroke={2} />新增下一個商品
+          </button>
+        </div>
+
+        <PillButton variant="black" size="lg" icon="sparkles" onClick={submit} disabled={!valid} className="mt-7 w-full">送出（建立 {products.length} 個商品）</PillButton>
+        <p className="mt-3 text-center text-[12px] text-ink-3">每個商品各自一個分類與圖片，送出後自動保存到本機，重新整理也不會消失</p>
+      </div>
+    </ModalShell>
+  );
+}
+
+/* ---------------------------------------------------------------- *
+ * Edit modal — admin edits one product (name/desc/category/images) *
+ * ---------------------------------------------------------------- */
+function EditModal({ wish, cats, onClose, onSave }) {
+  const init = splitImages(wImages(wish));
+  const [product, setProduct] = useState({ cat: cats.includes(wish.cat) ? wish.cat : (cats[0] || ""), title: wish.title === "未命名許願商品" ? "" : (wish.title || ""), desc: wish.desc || "", fileImage: init.fileImage, urlImage: init.urlImage });
+  const valid = productValid(product);
+
+  function save() {
+    if (!valid) return;
+    onSave(wish.id, { cat: product.cat, title: product.title.trim() || "未命名許願商品", desc: product.desc.trim(), images: productImages(product) });
+  }
+
+  return (
+    <ModalShell onClose={onClose} maxW="max-w-xl">
+      <div className="p-7 sm:p-8">
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3">已解鎖 · 管理員</p>
+            <h2 className="mt-1.5 text-[24px] font-semibold tracking-[-0.018em] text-ink-1">編輯商品</h2>
+          </div>
+          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full text-ink-2 transition-all hover:bg-canvas"><Icon name="x" size={20} /></button>
+        </div>
+        <div className="mt-6">
+          <ProductFields product={product} cats={cats} onChange={setProduct} />
+        </div>
+        <div className="mt-7 flex gap-2.5">
+          <PillButton variant="light" onClick={onClose} className="flex-1">取消</PillButton>
+          <PillButton variant="black" icon="check" onClick={save} disabled={!valid} className="flex-[1.4]">儲存變更</PillButton>
+        </div>
+      </div>
+    </ModalShell>
+  );
+}
+
+/* ---------------------------------------------------------------- *
+ * Like (「+1 我也喜歡」) modal — collects channel + name           *
+ * ---------------------------------------------------------------- */
+function LikeModal({ wish, onClose, onSubmit }) {
+  const [channel, setChannel] = useState(CHANNELS[0]);
+  const [contact, setContact] = useState("");
+  const valid = contact.trim() && channel;
+  function submit() { if (valid) onSubmit({ channel, contact: contact.trim() }); }
+  return (
+    <ModalShell onClose={onClose} maxW="max-w-md">
+      <div className="p-7 sm:p-8">
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3">我也喜歡這一件</p>
+            <h2 className="mt-1.5 text-[22px] font-semibold tracking-[-0.018em] text-ink-1">+1 我也想要</h2>
+          </div>
+          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full text-ink-2 transition-all hover:bg-canvas"><Icon name="x" size={20} /></button>
+        </div>
+        <p className="mt-2 line-clamp-1 text-[14px] text-ink-2">{wish.title}</p>
+
+        <div className="mt-5 space-y-4">
+          <label className="block">
+            <span className="mb-1.5 flex items-center gap-1.5 text-[13px] font-medium text-ink-2">請選擇您的聯絡管道<span className="text-brick">必填</span></span>
+            <div className="relative">
+              <select value={channel} onChange={(e) => setChannel(e.target.value)} className="h-11 w-full appearance-none rounded-[12px] bg-white px-3.5 pr-10 text-[15px] text-ink-1 outline-none ring-1 ring-hairline focus:ring-2 focus:ring-ink-1/70">
+                {CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+              <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-3"><Icon name="chevron-down" size={18} /></span>
+            </div>
+          </label>
+          <Field
+            label={<span className="flex items-center gap-1.5">請輸入名稱<span className="text-brick">必填</span></span>}
+            hint="找到貨後會一起通知你"
+            value={contact} onChange={(e) => setContact(e.target.value)} placeholder="例如：喵喵"
+            onKeyDown={(e) => { if (e.key === "Enter") submit(); }} />
+        </div>
+
+        <PillButton variant="black" size="lg" icon="heart" onClick={submit} disabled={!valid} className="mt-6 w-full">送出 +1</PillButton>
+      </div>
+    </ModalShell>
+  );
+}
+
+/* ---------------------------------------------------------------- *
+ * App                                                              *
+ * ---------------------------------------------------------------- */
+function App() {
+  const [wishes, setWishes] = useState(() => load(LS_WISHES, []).map((w) => ({ ...w, images: wImages(w) })));
+  const [cats, setCats] = useState(() => load(LS_CATS, DEFAULT_CATS));
+  const [active, setActive] = useState("全部");
+  const [query, setQuery] = useState("");
+  const [detail, setDetail] = useState(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [catCenterOpen, setCatCenterOpen] = useState(false);
+  const [gate, setGate] = useState(null);
+  const [contactsUnlocked, setContactsUnlocked] = useState(false); // session-only; re-locks on refresh
+  const [likeTarget, setLikeTarget] = useState(null);
+  const [editTarget, setEditTarget] = useState(null);
+  const [toast, setToast] = useState("");
+  const [justAdded, setJustAdded] = useState(null);
+
+  /* Persistence — cloud (cross-device) when configured, else localStorage */
+  useEffect(() => {
+    if (!cloud.on) return;
+    const u1 = cloud.watchWishes((arr) => setWishes(arr));
+    const u2 = cloud.watchCats((list) => setCats(list));
+    return () => { u1 && u1(); u2 && u2(); };
+  }, []);
+  useEffect(() => {
+    if (cloud.on) return; // cloud is the source of truth; skip local cache
+    try { localStorage.setItem(LS_WISHES, JSON.stringify(wishes)); }
+    catch (e) { setToast("本機儲存空間不足，部分圖片可能未保存"); }
+  }, [wishes]);
+  useEffect(() => { if (cloud.on) return; try { localStorage.setItem(LS_CATS, JSON.stringify(cats)); } catch (e) {} }, [cats]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 2800); return () => clearTimeout(t); }, [toast]);
+
+  const countByCat = useMemo(() => {
+    const c = { 全部: wishes.length };
+    for (const cat of cats) c[cat] = wishes.filter((w) => w.cat === cat).length;
+    return c;
+  }, [wishes, cats]);
+
+  const list = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return wishes.filter((w) => {
+      const okCat = active === "全部" || w.cat === active;
+      const okQ = !q || w.title.toLowerCase().includes(q) || w.cat.toLowerCase().includes(q) || (w.desc || "").toLowerCase().includes(q) || (contactsUnlocked && (w.contact.toLowerCase().includes(q) || (w.channel || "").toLowerCase().includes(q)));
+      return okCat && okQ;
+    });
+  }, [wishes, active, query, contactsUnlocked]);
+
+  /* Smooth-scroll to center the wall (no scrollIntoView) */
+  const wallRef = useRef(null);
+  function scrollToWall() {
+    const el = wallRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const wallTop = window.scrollY + rect.top;
+    const target = wallTop + Math.min(rect.height, window.innerHeight) / 2 - window.innerHeight / 2 - 56;
+    window.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
+  }
+  function doSearch() {
+    const q = query.trim();
+    const match = cats.find((c) => c.toLowerCase() === q.toLowerCase());
+    if (match) { setActive(match); setQuery(""); }
+    setTimeout(scrollToWall, 60);
+  }
+
+  /* Gate helper */
+  function requirePassword(cfg) { setGate(cfg); }
+
+  /* Session-wide contact privacy unlock (not persisted — re-locks on refresh) */
+  function askUnlockContacts() {
+    if (contactsUnlocked) return;
+    requirePassword({
+      title: "查看聯絡方式", confirmLabel: "解鎖聯絡資訊",
+      desc: "客戶聯絡資料受隱私保護。輸入管理密碼後，本次瀏覽期間所有許願的聯絡方式都會一併顯示，重新整理後自動重新上鎖。",
+      onSuccess: () => { setContactsUnlocked(true); setToast("已解鎖聯絡資訊（本次瀏覽有效）"); },
+    });
+  }
+
+  /* Wishes — one image becomes one independent product */
+  /* Wishes — each product block becomes one independent product (1–2 images) */
+  function handleSubmit(data) {
+    const base = Date.now();
+    const items = data.products.map((p, i) => ({
+      id: "u" + base + "-" + i + "-" + Math.random().toString(36).slice(2, 6),
+      ts: base, channel: data.channel, contact: data.contact, title: p.title, desc: p.desc, cat: p.cat, images: p.images, likes: [],
+    }));
+    if (cloud.on) cloud.addWishes(items); else setWishes((prev) => [...items, ...prev]);
+    setUploadOpen(false);
+    const firstCat = items[0] && items[0].cat;
+    setActive(items.every((it) => it.cat === firstCat) && cats.includes(firstCat) ? firstCat : "全部");
+    setQuery("");
+    setJustAdded(new Set(items.map((it) => it.id)));
+    setToast("已建立 " + items.length + " 個商品並保存");
+    setTimeout(() => setJustAdded(null), 800);
+  }
+  function saveEdit(id, patch) {
+    if (cloud.on) cloud.updateWish(id, patch); else setWishes((prev) => prev.map((w) => (w.id === id ? { ...w, ...patch } : w)));
+    setDetail((d) => (d && d.id === id ? { ...d, ...patch } : d));
+    setEditTarget(null);
+    setToast("已更新商品內容");
+  }
+  function askEdit(w) {
+    requirePassword({
+      title: "編輯商品", confirmLabel: "輸入密碼並編輯",
+      desc: "編輯商品名稱、描述、分類與圖片需要管理密碼。",
+      onSuccess: () => setEditTarget(w),
+    });
+  }
+  function addLike(data) {
+    if (!likeTarget) return;
+    const id = likeTarget.id;
+    const like = { channel: data.channel, contact: data.contact.trim(), ts: Date.now() };
+    const dup = (likeTarget.likes || []).some((l) => l.channel === like.channel && l.contact.toLowerCase() === like.contact.toLowerCase());
+    if (dup) { setLikeTarget(null); setToast("這個名稱已經 +1 過了"); return; }
+    if (cloud.on) cloud.likeWish(id, like); else setWishes((prev) => prev.map((w) => (w.id === id ? { ...w, likes: [...(w.likes || []), like] } : w)));
+    setDetail((d) => (d && d.id === id ? { ...d, likes: [...(d.likes || []), like] } : d));
+    setLikeTarget(null);
+    setToast("已送出「我也喜歡」，感謝支持");
+  }
+  function askDelete(w) {
+    requirePassword({
+      title: "刪除許願", danger: true, confirmLabel: "輸入密碼並刪除",
+      desc: "刪除「" + w.title + "」需要管理密碼，避免他人惡意操作。此動作無法復原。",
+      onSuccess: () => {
+        if (cloud.on) cloud.deleteWish(w.id); else setWishes((prev) => prev.filter((x) => x.id !== w.id));
+        setDetail((d) => (d && d.id === w.id ? null : d));
+        setToast("已刪除該筆許願");
+      },
+    });
+  }
+
+  /* Categories */
+  function askManage() {
+    requirePassword({ title: "管理主分類", confirmLabel: "解鎖控制中心", desc: "進入分類控制中心需要管理密碼。", onSuccess: () => setCatCenterOpen(true) });
+  }
+  function addCat(name) { if (cloud.on) cloud.setCats([...cats, name]); else setCats((c) => [...c, name]); }
+  function renameCat(oldN, newN) {
+    const newCats = cats.map((x) => (x === oldN ? newN : x));
+    if (cloud.on) cloud.renameCat(newCats, wishes.filter((w) => w.cat === oldN).map((w) => w.id), newN);
+    else { setCats(newCats); setWishes((ws) => ws.map((w) => (w.cat === oldN ? { ...w, cat: newN } : w))); }
+    setActive((a) => (a === oldN ? newN : a));
+  }
+  function deleteCat(name) {
+    const remaining = cats.filter((x) => x !== name);
+    const fallback = remaining[0];
+    if (cloud.on) cloud.deleteCat(remaining, wishes.filter((w) => w.cat === name).map((w) => w.id), fallback);
+    else { setCats(remaining); setWishes((ws) => ws.map((w) => (w.cat === name ? { ...w, cat: fallback } : w))); }
+    setActive((a) => (a === name ? "全部" : a));
+  }
+
+  return (
+    <div className="min-h-screen">
+      <TopNav onUpload={() => setUploadOpen(true)} onManage={askManage} unlocked={contactsUnlocked} onRelock={() => { setContactsUnlocked(false); setToast("已重新隱藏聯絡資訊"); }} />
+
+      {/* Hero — Apple-style centered */}
+      <section className="bg-white">
+        <div className="mx-auto max-w-3xl px-5 pt-16 pb-12 text-center sm:px-8 sm:pt-24 sm:pb-16">
+          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-ink-3">代購許願區</p>
+          <h1 className="mt-3 text-[32px] font-semibold leading-[1.08] tracking-[-0.02em] text-ink-1 sm:text-[40px]">歪歪代購許願區</h1>
+          <p className="mx-auto mt-4 max-w-xl text-[17px] leading-relaxed text-ink-2 sm:text-[19px]">貼上你想買的商品，讓我們幫你實現願望。</p>
+
+          {/* Search + upload row */}
+          <div className="mx-auto mt-9 flex max-w-xl flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+            <div className="flex flex-1 items-center gap-2 rounded-pill bg-canvas p-1.5 pl-5 ring-1 ring-transparent transition-all duration-300 focus-within:bg-white focus-within:shadow-card focus-within:ring-hairline">
+              <span className="text-ink-3"><Icon name="search" size={20} /></span>
+              <input value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") doSearch(); }}
+                placeholder="搜尋商品關鍵字或分類"
+                className="h-11 flex-1 bg-transparent text-[15px] text-ink-1 placeholder:text-ink-3 outline-none" />
+              {query && <button onClick={() => setQuery("")} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-3 transition-all hover:bg-white hover:text-ink-1"><Icon name="x" size={17} /></button>}
+              <PillButton variant="black" icon="corner-down-left" onClick={doSearch} className="shrink-0">搜尋</PillButton>
+            </div>
+            <PillButton variant="light" size="lg" icon="plus" onClick={() => setUploadOpen(true)} className="sm:shrink-0">我要許願</PillButton>
+          </div>
+        </div>
+      </section>
+
+      {/* Filters */}
+      <div className="sticky top-16 z-20 border-y border-hairline-soft" style={{ background: "rgba(255,255,255,0.82)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)" }}>
+        <div className="mx-auto max-w-6xl px-5 py-3.5 sm:px-8">
+          <div className="no-sb overflow-x-auto"><CatFilter cats={cats} active={active} setActive={setActive} counts={countByCat} /></div>
+        </div>
+      </div>
+
+      {/* Wall */}
+      <main ref={wallRef} className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+        <div className="mb-7 flex items-end justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">許願牆</p>
+            <h2 className="mt-1 text-[22px] font-semibold tracking-[-0.01em] text-ink-1">{active === "全部" ? "全部願望" : active}</h2>
+          </div>
+          <span className="rounded-pill bg-white px-3.5 py-1.5 text-[13px] font-medium text-ink-2 shadow-soft tabular-nums">{list.length} 件</span>
+        </div>
+
+        {list.length === 0 ? (
+          <div className="grid place-items-center rounded-[28px] bg-white py-28 text-center shadow-card ring-1 ring-hairline-soft">
+            <span className="grid h-20 w-20 place-items-center rounded-[22px] bg-canvas text-ink-3"><Icon name="sparkles" size={34} stroke={1.5} /></span>
+            <p className="mt-6 text-[20px] font-semibold tracking-[-0.01em] text-ink-1">{wishes.length === 0 ? "還沒有任何願望" : "這個分類還沒有願望"}</p>
+            <p className="mt-2 max-w-sm text-[15px] leading-relaxed text-ink-2">{wishes.length === 0 ? "成為第一個許願的人，貼上你想要的商品照片，我們幫你帶回來。" : "換個分類看看，或許下一個新願望。"}</p>
+            <PillButton variant="black" icon="plus" onClick={() => setUploadOpen(true)} className="mt-6">許下第一個願望</PillButton>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-5 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
+            {list.map((w) => (
+              <div key={w.id} className={justAdded && justAdded.has(w.id) ? "card-enter" : ""}><WishCard w={w} onOpen={setDetail} onDelete={askDelete} onEdit={askEdit} unlocked={contactsUnlocked} onUnlock={askUnlockContacts} onLike={setLikeTarget} /></div>
+            ))}
+          </div>
+        )}
+      </main>
+
+      {/* Footer */}
+      <footer className="mx-auto max-w-6xl px-5 pb-16 sm:px-8">
+        <div className="flex flex-col items-start justify-between gap-5 border-t border-hairline-soft pt-8 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2.5">
+            <div>
+              <p className="text-[14px] font-semibold tracking-[-0.01em] text-ink-1">歪歪代購許願區</p>
+              <p className="text-[12px] text-ink-3">幫你把想要的，從世界各地帶回來。</p>
+            </div>
+          </div>
+          <p className="text-[12px] text-ink-3">© 2026 歪歪代購 · 資料保存在你的瀏覽器本機</p>
+        </div>
+      </footer>
+
+      {detail && <WishDetailModal w={detail} onClose={() => setDetail(null)} onDelete={askDelete} onEdit={askEdit} unlocked={contactsUnlocked} onUnlock={askUnlockContacts} onLike={setLikeTarget} />}
+      {likeTarget && <LikeModal wish={likeTarget} onClose={() => setLikeTarget(null)} onSubmit={addLike} />}
+      {editTarget && <EditModal wish={editTarget} cats={cats} onClose={() => setEditTarget(null)} onSave={saveEdit} />}
+      {uploadOpen && <UploadModal cats={cats} onClose={() => setUploadOpen(false)} onSubmit={handleSubmit} />}
+      {catCenterOpen && <CategoryCenter cats={cats} countByCat={countByCat} onClose={() => setCatCenterOpen(false)} onAdd={addCat} onRename={renameCat} onDelete={deleteCat} />}
+      {gate && <PasswordModal gate={gate} onClose={() => setGate(null)} />}
+
+      {/* Toast */}
+      {toast && (
+        <div className="fixed bottom-8 left-1/2 z-[60] flex items-center gap-2.5 rounded-pill bg-ink-1 px-5 py-3 text-[14px] font-medium text-white shadow-pop" style={{ animation: "toastIn .35s cubic-bezier(.16,1,.3,1)" }}>
+          <span className="grid h-5 w-5 place-items-center rounded-full bg-success"><Icon name="check" size={13} stroke={2.5} /></span>{toast}
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("app")).render(<App />);
+</script>
+</body>
+</html>
